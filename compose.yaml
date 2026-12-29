@@ -1,0 +1,14 @@
+services:
+  rezepte:
+    build: .
+    image: rezepte
+    container_name: rezepte
+    ports:
+      - "8480:8080" # links steht der Port am NAS
+    volumes:
+      - ./daten:/daten
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/status"]
+      interval: 1m
+    init: true
+    restart: unless-stopped

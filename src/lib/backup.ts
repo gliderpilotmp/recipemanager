@@ -2,6 +2,9 @@ import type { Ingredient, Recipe } from './types';
 
 export const BACKUP_APP = 'rezepte';
 
+/** crypto.randomUUID gibt es nur über HTTPS, im Heimnetz läuft die App oft ohne. */
+export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+
 export function makeBackup(recipes: Recipe[]): string {
   return JSON.stringify({ app: BACKUP_APP, version: 1, exportedAt: new Date().toISOString(), recipes }, null, 1);
 }
@@ -29,7 +32,7 @@ function readRecipe(v: unknown): Recipe | null {
   const now = Date.now();
   const photo = str(o.photo, 10_000_000);
   return {
-    id: str(o.id, 80) || crypto.randomUUID(), name, ingredients,
+    id: str(o.id, 80) || newId(), name, ingredients,
     category: str(o.category, 60) || 'Sonstiges',
     minutes: num(o.minutes, 0, 0, 100000), portions: num(o.portions, 4, 1, 99),
     steps: (Array.isArray(o.steps) ? o.steps : []).map((s) => str(s)).filter(Boolean),

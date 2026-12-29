@@ -3,3 +3,6 @@ dist
 dev-dist
 public/ocr
 *.local
+paket
+daten
+!synology/daten

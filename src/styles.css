@@ -146,6 +146,13 @@ img.dish { border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 6px var(--wh
 .way.type { background: var(--white); }
 .key-form, .key-set { display: flex; flex-direction: column; gap: 12px; align-items: stretch; max-width: 640px; }
 
+/* Konto */
+.sign-in { min-height: 100dvh; max-width: 440px; margin: 0 auto; padding: 32px 20px; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.sign-in small { font-weight: 400; }
+.error { padding: 12px 16px; border-radius: 14px; background: #FFB3A3; font-weight: 600; }
+.offline { padding: 12px 16px; border-radius: 14px; background: var(--blue); }
+.account { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+
 /* Foto prüfen */
 .scan { min-height: 100dvh; padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(24px + var(--bottom)); display: flex; flex-direction: column; gap: 14px; background: var(--ink); color: var(--white); }
 .scan h1 { font-size: 26px; }

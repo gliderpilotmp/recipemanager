@@ -1,0 +1,1 @@
+Hier legt der Server die Datenbank und in „sicherung“ die täglichen Kopien ab.

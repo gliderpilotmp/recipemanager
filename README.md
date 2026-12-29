@@ -10,17 +10,18 @@ Eine App für Handy und Browser (PWA): Rezepte sammeln, vom Foto einlesen, für 
 
 ## Wo liegen die Daten?
 
-Nur auf dem jeweiligen Gerät, im Speicher des Browsers. Es gibt keinen Server und kein Konto. Zum Übertragen dient „Dateien → Alle Rezepte sichern“ und „Sicherung einspielen“. Der Claude-Schlüssel liegt ebenfalls nur am Gerät und kommt in keine Sicherung. Bitte weder Sicherungen noch Schlüssel in dieses Repository legen.
+Auf dem eigenen Server, gedacht für eine Synology mit Container Manager. Ein kleiner Node-Server ohne Zusatzpakete liefert die App aus und speichert alles in einer SQLite-Datei. Es gibt ein Konto, mit dem man sich auf allen Geräten anmeldet. Jedes Gerät hält eine Kopie, damit die App offline weiterläuft, und gleicht später ab.
+
+Der Claude-Schlüssel bleibt nur am jeweiligen Gerät. Bitte weder Sicherungen noch Schlüssel in dieses Repository legen.
+
+**Einrichten:** [Anleitung für die Synology](synology/ANLEITUNG.md)
 
 ## Entwickeln
 
 ```bash
 npm install
-npm run dev      # lokal starten
-npm test         # Tests für Mengen, Import, Einkaufsliste, Sicherung
-npm run build    # fertige App in dist/
+npm run server   # Server auf Port 8080, Daten in ./daten
+npm run dev      # App dazu, in einem zweiten Terminal
+npm test         # Tests für Mengen, Import, Einkaufsliste, Abgleich und Server
+npm run paket    # fertiger Ordner für die Synology in paket/rezepte
 ```
-
-## Veröffentlichen
-
-Jeder Push auf `main` testet und baut die App und stellt sie über GitHub Pages online (`.github/workflows/pages.yml`). Dafür muss einmalig unter *Settings → Pages → Source* „GitHub Actions“ gewählt sein. Am Handy die Seite öffnen und „Zum Home-Bildschirm“ wählen.

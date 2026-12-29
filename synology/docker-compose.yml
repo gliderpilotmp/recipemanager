@@ -1,0 +1,19 @@
+services:
+  rezepte:
+    image: node:24-alpine
+    container_name: rezepte
+    command: node /rezepte/server.mjs
+    environment:
+      APP_DIR: /rezepte/app
+      DATA_DIR: /daten
+    ports:
+      - "8480:8080" # links steht der Port am NAS
+    volumes:
+      - ./server.mjs:/rezepte/server.mjs:ro
+      - ./app:/rezepte/app:ro
+      - ./daten:/daten
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/status"]
+      interval: 1m
+    init: true
+    restart: unless-stopped

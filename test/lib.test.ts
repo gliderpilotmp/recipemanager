@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeBackup, mergeRecipes, readBackup } from '../src/lib/backup';
 import { aisleOf, formatAmount, ingredientLine, mergeKey, parseIngredient } from '../src/lib/ingredients';
+import { acceptRemote, shoppingChanges, toShopping } from '../src/lib/entries';
 import { fixOcr } from '../src/lib/ocr';
 import { parseRecipe, recipeToText } from '../src/lib/recipeText';
 import { buildList, listAsText } from '../src/lib/shopping';
@@ -116,5 +117,25 @@ describe('Sicherung', () => {
     const m = mergeRecipes([r, recipe('b', 1, [])], [{ ...r, name: 'neu', updatedAt: 5 }, recipe('b', 1, []), recipe('c', 1, [])]);
     expect(m).toMatchObject({ added: 1, updated: 1, same: 1 });
     expect(m.changed.map((x) => x.id)).toEqual(['a', 'c']);
+  });
+});
+
+describe('Abgleich', () => {
+  const s = { recipes: { a: 4 }, extra: ['Milch', 'Brot'], done: { ei: '3' } };
+  it('sendet nur, was sich geändert hat', () => {
+    expect(shoppingChanges(s, { recipes: { a: 6, b: 2 }, extra: ['Milch', 'Eis'], done: {} }, 100)).toEqual([
+      ['list:a', 6], ['list:b', 2], ['extra:Eis', 101], ['extra:Brot', null], ['done:ei', null],
+    ]);
+    expect(shoppingChanges(s, s)).toEqual([]);
+  });
+  it('baut die Liste aus Einträgen wieder zusammen', () => {
+    const e = shoppingChanges({ recipes: {}, extra: [], done: {} }, s).map(([key, value]) => ({ key, value, updated: 1 }));
+    expect(toShopping([...e].reverse())).toEqual(s);
+  });
+  it('überschreibt keine neueren, noch nicht gesendeten Änderungen', () => {
+    const local = { key: 'k', value: 1, updated: 10, dirty: 1 as const };
+    expect(acceptRemote(local, { key: 'k', value: 2, updated: 5 })).toBe(false);
+    expect(acceptRemote(local, { key: 'k', value: 2, updated: 11 })).toBe(true);
+    expect(acceptRemote({ ...local, dirty: 0 }, { key: 'k', value: 2, updated: 5 })).toBe(true);
   });
 });

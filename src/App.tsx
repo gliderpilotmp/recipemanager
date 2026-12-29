@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { load, useStore } from './lib/store';
 import type { Draft } from './lib/types';
+import { SignIn } from './screens/Account';
 import { Cook } from './screens/Cook';
 import { Detail } from './screens/Detail';
 import { Edit } from './screens/Edit';
@@ -15,7 +16,7 @@ export interface Incoming { draft: Draft; source: 'foto' | 'claude' | 'datei' }
 const NAV = [['', 'home', 'Rezepte'], ['einkauf', 'shop', 'Einkauf'], ['neu', 'add', 'Neu'], ['dateien', 'files', 'Dateien']] as const;
 
 export function App() {
-  const { ready, recipes, shopping } = useStore();
+  const { ready, recipes, shopping, account, sync } = useStore();
   const [a = '', b, c] = useRoute();
   const [error, setError] = useState(false);
   // Fotos und gelesenes Rezept überleben den Wechsel zwischen Einlesen und Prüfen.
@@ -25,6 +26,8 @@ export function App() {
 
   if (error) return <Page title="Speicher nicht verfügbar"><p>Der Browser erlaubt der App nicht, Rezepte zu speichern. Im privaten Modus ist das oft so. Öffne die App bitte in einem normalen Fenster.</p></Page>;
   if (!ready) return null;
+  // Ist nur die Anmeldung abgelaufen, bleiben Änderungen am Gerät und werden danach gesendet.
+  if (!account || sync === 'signedout') return <><SignIn /><ToastHost /></>;
 
   const recipe = a === 'rezept' ? recipes.find((r) => r.id === b) : undefined;
   const planned = recipes.filter((r) => shopping.recipes[r.id]).length;

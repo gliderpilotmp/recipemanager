@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import type { Incoming } from '../App';
-import { BACKUP_APP, mergeRecipes, readBackup } from '../lib/backup';
+import { BACKUP_APP, mergeRecipes, newId, readBackup } from '../lib/backup';
 import { parseRecipe } from '../lib/recipeText';
 import { getState, saveRecipes, setSetting, useStore } from '../lib/store';
 import type { Draft, Recipe } from '../lib/types';
@@ -9,7 +9,7 @@ import { Icon, Page, fail, go, toast } from '../ui';
 type OnResult = (i: Incoming) => void;
 const PHOTO_TYPES = 'image/*';
 
-export const newRecipe = (d: Draft, photo?: string): Recipe => ({ ...d, id: crypto.randomUUID(), createdAt: Date.now(), updatedAt: Date.now(), ...(photo ? { photo } : {}) });
+export const newRecipe = (d: Draft, photo?: string): Recipe => ({ ...d, id: newId(), createdAt: Date.now(), updatedAt: Date.now(), ...(photo ? { photo } : {}) });
 
 export async function importBackup(text: string) {
   const { changed, added, updated, same } = mergeRecipes(getState().recipes, readBackup(text));

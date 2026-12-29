@@ -8,7 +8,9 @@
     "dev": "npm run assets && vite",
     "build": "npm run assets && tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "server": "node server/server.mjs",
+    "paket": "npm run build && node scripts/paket.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

@@ -37,7 +37,7 @@ export function ShopPanel() {
 }
 
 export function Shop() {
-  const { recipes, shopping } = useStore();
+  const { recipes, shopping, sync } = useStore();
   const [text, setText] = useState('');
   const items = buildList(recipes, shopping);
   const planned = recipes.filter((r) => shopping.recipes[r.id]);
@@ -66,6 +66,7 @@ export function Shop() {
 
   return (
     <Page title="Einkaufsliste">
+      {sync === 'offline' && <p className="offline">Offline. Häkchen und Änderungen werden abgeglichen, sobald der Server erreichbar ist.</p>}
       {planned.length > 0 && <ul className="planned">
         {planned.map((r) => (
           <li key={r.id} style={{ background: colorOf(r) }}>

@@ -11,7 +11,12 @@ import { Add, PasteImport, PhotoImport } from './screens/Import';
 import { Shop } from './screens/Shop';
 import { Icon, Page, ToastHost, go, useRoute } from './ui';
 
-export interface Incoming { draft: Draft; source: 'foto' | 'claude' | 'datei' | 'text' }
+export interface Incoming {
+  draft: Draft;
+  source: 'foto' | 'claude' | 'datei' | 'text' | 'uebersetzt';
+  /** Ausgangstext eines englischen Rezepts, das noch nicht ganz übersetzt ist */
+  english?: string;
+}
 
 const NAV = [['', 'home', 'Rezepte'], ['einkauf', 'shop', 'Einkauf'], ['neu', 'add', 'Neu'], ['dateien', 'files', 'Dateien']] as const;
 

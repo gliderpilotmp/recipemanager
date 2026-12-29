@@ -227,6 +227,7 @@ img.dish { border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 6px var(--wh
 .notes ul { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-width: 66ch; }
 .notes li { padding: 12px 16px; border-radius: 14px; background: var(--white); overflow-wrap: anywhere; }
 .notes .warn { background: var(--yellow); font-weight: 600; }
+.translate { display: flex; flex-direction: column; gap: 14px; max-width: 720px; margin-bottom: 18px; padding: 18px 20px; border-radius: 20px; background: var(--blue); }
 .way.paste { background: #FFC08A; }
 
 @media print {

@@ -5,7 +5,7 @@ import { ingredientLine, parseIngredient } from '../lib/ingredients';
 import { saveRecipes, useStore } from '../lib/store';
 import { CATEGORIES, emptyDraft, type Draft, type Recipe } from '../lib/types';
 import { Page, fail, go, toast } from '../ui';
-import { newRecipe, useReader } from './Import';
+import { KeyForm, newRecipe, useReader } from './Import';
 
 interface Props { recipe?: Recipe; incoming?: Incoming; photos?: File[]; onResult?: (i: Incoming) => void }
 
@@ -21,6 +21,10 @@ export function Edit({ recipe, incoming, photos = [], onResult }: Props) {
   const [photo, setPhoto] = useState(recipe?.photo);
   const [saving, setSaving] = useState(false);
   const { busy, run } = useReader(photos, (i) => { setF(toFields(i.draft)); onResult?.(i); });
+  const [askKey, setAskKey] = useState(false);
+  const english = incoming?.english;
+  // Vom Foto liest Claude lieber selbst, als den Text der Texterkennung zu übersetzen.
+  const translate = () => (incoming?.source === 'foto' && photos.length ? run('claude') : run('uebersetzt', english));
   const field = (k: keyof typeof f) => ({ value: f[k], onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value }) });
 
   const pickPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -46,12 +50,19 @@ export function Edit({ recipe, incoming, photos = [], onResult }: Props) {
   };
 
   const title = recipe ? 'Rezept bearbeiten' : incoming ? 'Stimmt alles?' : 'Rezept eintippen';
-  const hint = incoming ? { foto: 'Am Gerät aus dem Foto gelesen. Schau vor allem die Mengen kurz durch.', claude: 'Von Claude aus dem Foto gelesen. Schau vor allem die Mengen kurz durch.', datei: 'Aus der Textdatei gelesen. Du kannst alles noch ändern.', text: 'Aus dem eingefügten Text gelesen. Du kannst alles noch ändern.' }[incoming.source] : '';
+  const hint = incoming ? { foto: 'Am Gerät aus dem Foto gelesen. Schau vor allem die Mengen kurz durch.', claude: 'Von Claude aus dem Foto gelesen. Schau vor allem die Mengen kurz durch.', datei: 'Aus der Textdatei gelesen. Du kannst alles noch ändern.', uebersetzt: 'Von Claude übersetzt. Schau vor allem die Mengen kurz durch.', text: 'Aus dem eingefügten Text gelesen. Du kannst alles noch ändern.' }[incoming.source] : '';
   return (
     <Page title={title} action={<button className="pill" onClick={() => go(recipe ? `rezept/${recipe.id}` : 'neu', true)}>Abbrechen</button>}>
+      {english && (
+        <section className="translate">
+          <p><b>Das Rezept ist auf Englisch.</b> Überschriften, Einheiten und gängige Zutaten sind schon übersetzt. Name und Schritte übersetzt Claude, dabei geht das Rezept an Anthropic.</p>
+          <button type="button" className="primary" disabled={!!busy} onClick={() => (apiKey ? translate() : setAskKey(true))}>{busy ?? 'Ganz auf Deutsch übersetzen'}</button>
+          {askKey && !apiKey && <KeyForm onSaved={translate} />}
+        </section>
+      )}
       <form className="edit" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         {hint && <p>{hint}</p>}
-        {incoming?.source === 'foto' && apiKey && photos.length > 0 && <button type="button" className="secondary" disabled={!!busy} onClick={() => run('claude')}>{busy ?? 'Nicht gut erkannt? Mit Claude einlesen'}</button>}
+        {!english && incoming?.source === 'foto' && apiKey && photos.length > 0 && <button type="button" className="secondary" disabled={!!busy} onClick={() => run('claude')}>{busy ?? 'Nicht gut erkannt? Mit Claude einlesen'}</button>}
         <label>Name<input {...field('name')} autoComplete="off" /></label>
         <div className="three">
           <label>Kategorie<select {...field('category')}>{[...new Set([...CATEGORIES, f.category])].map((c) => <option key={c}>{c}</option>)}</select></label>
@@ -60,7 +71,7 @@ export function Edit({ recipe, incoming, photos = [], onResult }: Props) {
         </div>
         <label>Zutaten, eine pro Zeile<textarea {...field('ingredients')} rows={Math.max(7, f.ingredients.split('\n').length + 1)} placeholder={'200 g Mehl\n3 Eier\nSalz'} /></label>
         <label>Schritte, einer pro Zeile<textarea {...field('steps')} rows={Math.max(7, f.steps.split('\n').length * 2 + 1)} placeholder={'Mehl und Eier verrühren.\n10 Minuten rasten lassen.'} /></label>
-        <label>Tipps und Hinweise, optional<textarea {...field('notes')} rows={Math.max(3, f.notes.split('\n').length + 1)} /></label>
+        <label>Tipps und Anmerkungen, optional<textarea {...field('notes')} rows={Math.max(3, f.notes.split('\n').length + 1)} /></label>
         <div className="dish-photo">
           {photo && <img src={photo} alt="Foto des Gerichts" />}
           <label className="secondary"><input type="file" accept="image/*" onChange={pickPhoto} />{photo ? 'Anderes Foto' : 'Foto vom Gericht (optional)'}</label>

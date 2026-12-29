@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import type { Incoming } from '../App';
 import { BACKUP_APP, mergeRecipes, newId, readBackup } from '../lib/backup';
+import { isEnglish } from '../lib/english';
 import { parseRecipe } from '../lib/recipeText';
 import { getState, saveRecipes, setSetting, useStore } from '../lib/store';
 import type { Draft, Recipe } from '../lib/types';
@@ -30,7 +31,7 @@ async function takeText(text: string, onResult: OnResult): Promise<boolean> {
   if (isBackup(text)) { await importBackup(text); go('', true); return true; }
   const draft = parseRecipe(text);
   if (!draft.name || !draft.ingredients.length || !draft.steps.length) return false;
-  onResult({ draft, source: 'text' });
+  onResult({ draft, source: 'text', english: isEnglish(text) ? text : undefined });
   go('neu/pruefen', true);
   return true;
 }
@@ -70,15 +71,17 @@ export function Add({ setPhotos, onResult }: { setPhotos: (f: File[]) => void; o
     const files = [...(input.files ?? [])];
     try {
       const drafts: Draft[] = [];
+      let english: string | undefined;
       for (const f of files) {
         const text = await decode(f);
         if (isBackup(text)) { await importBackup(text); continue; }
         const d = parseRecipe(text);
+        if (isEnglish(text)) english = text;
         if (d.name) drafts.push(d);
         else throw new Error(`In „${f.name}“ steht kein Text.`);
       }
-      if (drafts.length === 1) { setPhotos([]); onResult({ draft: drafts[0], source: 'datei' }); go('neu/pruefen'); }
-      else if (drafts.length) { await saveRecipes(drafts.map((d) => newRecipe(d))); toast(`${drafts.length} Rezepte importiert. Schau sie kurz durch.`); go(''); }
+      if (drafts.length === 1) { setPhotos([]); onResult({ draft: drafts[0], source: 'datei', english }); go('neu/pruefen'); }
+      else if (drafts.length) { await saveRecipes(drafts.map((d) => newRecipe(d))); toast(`${drafts.length} Rezepte importiert. ${english ? 'Englische Schritte übersetzt du, indem du das Rezept einzeln importierst.' : 'Schau sie kurz durch.'}`); go(''); }
     } catch (err) { fail(err); }
     input.value = '';
   };
@@ -103,7 +106,7 @@ export function KeyForm({ onSaved }: { onSaved?: () => void }) {
   };
   return (
     <form className="key-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <p>Dafür brauchst du einen eigenen API-Schlüssel von <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">platform.claude.com</a>. Jedes Foto kostet dort ein paar Cent. Der Schlüssel bleibt auf diesem Gerät und ist in keiner Sicherung enthalten.</p>
+      <p>Dafür brauchst du einen eigenen API-Schlüssel von <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">platform.claude.com</a>. Jedes Rezept kostet dort ein paar Cent. Der Schlüssel bleibt auf diesem Gerät und ist in keiner Sicherung enthalten.</p>
       <div className="add-row"><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" aria-label="Claude API-Schlüssel" /><button className="pill">Speichern</button></div>
     </form>
   );
@@ -111,11 +114,15 @@ export function KeyForm({ onSaved }: { onSaved?: () => void }) {
 
 export function useReader(photos: File[], onResult: OnResult) {
   const [busy, setBusy] = useState<string | null>(null);
-  const run = async (how: 'foto' | 'claude') => {
-    setBusy(how === 'claude' ? 'Claude liest das Rezept …' : 'Texterkennung wird geladen …');
+  const run = async (how: 'foto' | 'claude' | 'uebersetzt', source = '') => {
+    setBusy(how === 'uebersetzt' ? 'Claude übersetzt das Rezept …' : how === 'claude' ? 'Claude liest das Rezept …' : 'Texterkennung wird geladen …');
     try {
       let draft: Draft;
-      if (how === 'claude') {
+      let english: string | undefined;
+      if (how === 'uebersetzt') {
+        const { translateWithClaude } = await import('../lib/claude');
+        draft = await translateWithClaude(source, getState().apiKey);
+      } else if (how === 'claude') {
         const { readRecipeWithClaude } = await import('../lib/claude');
         draft = await readRecipeWithClaude(photos, getState().apiKey);
       } else {
@@ -123,8 +130,9 @@ export function useReader(photos: File[], onResult: OnResult) {
         const text = await readTextFromPhotos(photos, (p) => setBusy(`Text wird gelesen … ${Math.round(p * 100)} %`));
         if (text.replace(/\s/g, '').length < 10) throw new Error('Auf dem Foto war kein Text zu erkennen. Versuch es mit mehr Licht oder näher dran.');
         draft = parseRecipe(text);
+        if (isEnglish(text)) english = text;
       }
-      onResult({ draft, source: how });
+      onResult({ draft, source: how, english });
       go('neu/pruefen', true);
     } catch (e) { fail(e); } finally { setBusy(null); }
   };

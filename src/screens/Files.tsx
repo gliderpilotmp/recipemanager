@@ -30,7 +30,7 @@ export function Files() {
         <a className="way type" href="#/neu"><span><b>Rezepte aus Textdateien</b>Eine oder mehrere .txt-Dateien auf einmal</span></a>
       </div>
       <p>Einzelne Rezepte speicherst du auf ihrer Seite als Textdatei oder PDF.</p>
-      <h2>Fotos mit Claude einlesen</h2>
+      <h2>Mit Claude einlesen und übersetzen</h2>
       {apiKey
         ? <div className="key-set"><p>Ein Schlüssel ist auf diesem Gerät gespeichert (endet auf {apiKey.slice(-4)}).</p><button className="secondary" onClick={() => setSetting('apiKey', '').then(() => toast('Schlüssel entfernt.')).catch(fail)}>Schlüssel entfernen</button></div>
         : <KeyForm />}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeBackup, mergeRecipes, readBackup } from '../src/lib/backup';
 import { aisleOf, formatAmount, ingredientLine, mergeKey, parseIngredient, scaleName } from '../src/lib/ingredients';
 import { acceptRemote, shoppingChanges, toShopping } from '../src/lib/entries';
+import { isEnglish, translateIngredient, translateLine, translateMeasures } from '../src/lib/english';
 import { fixOcr } from '../src/lib/ocr';
 import { parseRecipe, recipeToText } from '../src/lib/recipeText';
 import { buildList, listAsText } from '../src/lib/shopping';
@@ -151,6 +152,55 @@ Tipps
     expect(d).toMatchObject({ steps: ['Kochen.', 'Essen.'], notes: ['Achtung: heiß!'] });
   });
   it('verkraftet leeren Text', () => expect(parseRecipe('').ingredients).toEqual([]));
+});
+
+describe('Englische Rezepte', () => {
+  const EN = `Fluffy Pancakes
+Serves 4
+Prep time: 10 minutes Total time: 1 hour 5 minutes
+
+Ingridients
+For the batter:
+- 1 1/2 cups all-purpose flour
+- 2 tablespoons sugar
+- 1/2 teaspoon salt
+- 2 large eggs, beaten
+- 1 (14 oz) can coconut milk
+- 3 cloves of garlic, minced
+- A pinch of cinnamon
+- 1 lb ground beef
+Steps
+1. Mix the flour with 2 tbsp sugar until smooth.
+2. Bake at 350°F for 20 minutes.
+Remarks
+- Serve warm.`;
+  it('übersetzt Überschriften, Einheiten und Zutaten', () => {
+    const d = parseRecipe(EN);
+    expect(isEnglish(EN)).toBe(true);
+    expect(d).toMatchObject({ name: 'Fluffy Pancakes', portions: 4, minutes: 65, notes: ['Serve warm.'] });
+    expect(d.ingredients.map(ingredientLine)).toEqual([
+      'Teig:', '360 ml Mehl', '2 EL Zucker', '0,5 TL Salz', '2 Eier, groß, verquirlt', '1 Dose Kokosmilch (395 g)',
+      '3 Zehe Knoblauch, fein gehackt', '1 Prise Zimt', '455 g Rindsfaschiertes',
+    ]);
+    expect(d.steps).toEqual(['Mix the flour with 2 EL sugar until smooth.', 'Bake at 175 °C for 20 minutes.']);
+  });
+  it.each([['Steps', 'Zubereitung'], ['Ingredients (serves 6)', 'Zutaten (für 6 Personen)'], ['REMARKS:', 'Anmerkungen:'], ['Makes 12 cookies', 'Ergibt 12 Stück'], ['Steps to success', 'Steps to success']])('„%s“', (en, de) => expect(translateLine(en)).toBe(de));
+  it.each([
+    ['1 cup finely chopped fresh parsley', '240 ml Petersilie, fein gehackt, frisch'], ['2-3 large carrots, peeled and diced', '2-3 Karotten, groß, geschält und gewürfelt'],
+    ['1 teaspoon ground cumin', '1 TL Kreuzkümmel, gemahlen'], ['8 oz. cream cheese, softened', '225 g Frischkäse, weich'], ['Salt and pepper to taste', 'Salz und Pfeffer nach Geschmack'],
+    ['1/4 cup (60 ml) olive oil', '60 ml Olivenöl'], ['1 cup (125 g) flour', '125 g Mehl'], ['200 g gochujang', '200 g gochujang'], ['For the sauce:', 'Sauce:'],
+  ])('übersetzt „%s“', (en, de) => expect(translateIngredient(en, true)).toBe(de));
+  it('lässt deutsche Rezepte in Ruhe', () => {
+    const de = 'Hot Dog Suppe\nZutaten\n2 EL Butter\n1 Dose Mais\n200 g Lauch or so\nZubereitung\nMit Butter und Mais bei 180 °C backen.';
+    expect(isEnglish(de)).toBe(false);
+    expect(parseRecipe(de).ingredients.map(ingredientLine)).toEqual(['2 EL Butter', '1 Dose Mais', '200 g Lauch or so']);
+  });
+  it('versteht englische Überschriften auch bei deutschem Inhalt', () => {
+    expect(parseRecipe('X\nIngridients\n2 tablespoons Öl\n1 teaspoon Salz\nSteps\nAlles gut verrühren.\nRemarks\nSchmeckt mit Brot.')).toMatchObject({
+      ingredients: [{ name: 'Öl', amount: 2, unit: 'EL' }, { name: 'Salz', amount: 1, unit: 'TL' }], steps: ['Alles gut verrühren.'], notes: ['Schmeckt mit Brot.'],
+    });
+  });
+  it('rechnet Fahrenheit nicht um, wenn Celsius danebensteht', () => expect(translateMeasures('Bake at 350°F (180°C).')).toBe('Bake at 350°F (180°C).'));
 });
 
 describe('Sicherung', () => {

@@ -53,7 +53,7 @@ export function Detail({ recipe }: { recipe: Recipe }) {
           <h2>So geht’s</h2>
           {recipe.steps.length ? <ol>{recipe.steps.map((s, n) => <li key={n}><span className="number" style={{ background: colorOf(recipe) }} aria-hidden="true">{n + 1}</span><p>{s}</p></li>)}</ol> : <p>Noch keine Schritte eingetragen.</p>}
           {recipe.steps.length > 0 && <button className="secondary no-print" onClick={() => go(`rezept/${recipe.id}/kochen`)}>Kochmodus starten</button>}
-          {!!recipe.notes?.length && <div className="notes"><h2>Tipps und Hinweise</h2><ul>{recipe.notes.map((t, n) => <li key={n} className={/^(?:wichtig|achtung|vorsicht)\b/i.test(t) ? 'warn' : undefined}>{t}</li>)}</ul></div>}
+          {!!recipe.notes?.length && <div className="notes"><h2>Tipps und Anmerkungen</h2><ul>{recipe.notes.map((t, n) => <li key={n} className={/^(?:wichtig|achtung|vorsicht)\b/i.test(t) ? 'warn' : undefined}>{t}</li>)}</ul></div>}
         </section>
         <div className="tools no-print">
           <button onClick={() => go(`rezept/${recipe.id}/bearbeiten`)}>Bearbeiten</button>

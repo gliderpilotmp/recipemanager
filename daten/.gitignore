@@ -1,0 +1,3 @@
+# Hält den Ordner im Repository, der Inhalt (Datenbank) bleibt draußen.
+*
+!.gitignore

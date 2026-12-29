@@ -29,7 +29,7 @@ sudo docker run --rm -v "$PWD":/git alpine/git pull
 sudo docker compose up -d --build
 ```
 
-Deine Daten liegen in `docker/rezepte/daten` und bleiben dabei erhalten. Weiter geht es bei **Konto anlegen**.
+Deine Daten liegen in `docker/rezepte/daten` und bleiben dabei erhalten. Meldet Docker „Bind mount failed … daten does not exist“, fehlt dieser Ordner: `sudo mkdir -p daten` und dann `sudo docker compose up -d`. Weiter geht es bei **Konto anlegen**.
 
 ## Weg B: fertiges Paket ohne SSH
 

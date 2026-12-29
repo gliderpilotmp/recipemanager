@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { makeBackup, mergeRecipes, readBackup } from '../src/lib/backup';
+import { aisleOf, formatAmount, ingredientLine, mergeKey, parseIngredient } from '../src/lib/ingredients';
+import { fixOcr } from '../src/lib/ocr';
+import { parseRecipe, recipeToText } from '../src/lib/recipeText';
+import { buildList, listAsText } from '../src/lib/shopping';
+import type { Recipe } from '../src/lib/types';
+
+const recipe = (id: string, portions: number, lines: string[], more: Partial<Recipe> = {}): Recipe => ({
+  id, name: id, category: 'Suppe', minutes: 20, portions, ingredients: lines.map(parseIngredient), steps: ['Kochen.'], createdAt: 1, updatedAt: 1, ...more,
+});
+
+describe('Zutaten', () => {
+  it.each([
+    ['200 g Mehl', { name: 'Mehl', amount: 200, unit: 'g' }],
+    ['200g Mehl', { name: 'Mehl', amount: 200, unit: 'g' }],
+    ['1,5 l Wasser', { name: 'Wasser', amount: 1.5, unit: 'l' }],
+    ['- 1 1/2 TL Salz', { name: 'Salz', amount: 1.5, unit: 'TL' }],
+    ['½ Bund Petersilie', { name: 'Petersilie', amount: 0.5, unit: 'Bund' }],
+    ['1½ EL Öl', { name: 'Öl', amount: 1.5, unit: 'EL' }],
+    ['2-3 Zehen Knoblauch', { name: 'Knoblauch', amount: 2, max: 3, unit: 'Zehe' }],
+    ['3 Eier', { name: 'Eier', amount: 3, unit: '' }],
+    ['25 dag Butter', { name: 'Butter', amount: 25, unit: 'dag' }],
+    ['Salz und Pfeffer', { name: 'Salz und Pfeffer', amount: null, unit: '' }],
+    ['Für den Teig:', { name: 'Für den Teig', amount: null, unit: '', heading: true }],
+    ['1 Glasnudelpackung', { name: 'Glasnudelpackung', amount: 1, unit: '' }],
+  ])('liest „%s“', (line, want) => expect(parseIngredient(line)).toEqual(want));
+
+  it('schreibt Zeilen so, dass sie gleich wieder gelesen werden', () => {
+    for (const l of ['200 g Mehl', '2-3 Zehe Knoblauch', '0,5 Bund Dill', 'Salz', 'Für die Sauce:']) {
+      expect(ingredientLine(parseIngredient(l))).toBe(l);
+    }
+  });
+  it('rechnet um und formatiert deutsch', () => {
+    expect(formatAmount({ amount: 400, unit: 'g' }, 3)).toBe('1,2 kg');
+    expect(formatAmount({ amount: 1, unit: 'Dose' }, 2)).toBe('2 Dosen');
+    expect(formatAmount({ amount: 1, unit: '' }, 0.5)).toBe('0,5');
+  });
+  it('erkennt Einzahl und Mehrzahl', () => {
+    expect(mergeKey('große Zwiebeln, gehackt')).toBe(mergeKey('Zwiebel'));
+    expect(mergeKey('Ei')).toBe(mergeKey('Eier'));
+    expect(mergeKey('Karotten')).toBe(mergeKey('Karotte'));
+  });
+  it('sortiert in die richtige Abteilung', () => {
+    expect(aisleOf('Kokosmilch')).toBe('Vorrat');
+    expect(aisleOf('Milch')).toBe('Kühlregal');
+    expect(aisleOf('Paprikapulver')).toBe('Gewürze');
+    expect(aisleOf('Paprika')).toBe('Obst und Gemüse');
+    expect(aisleOf('Eier')).toBe('Kühlregal');
+    expect(aisleOf('Reis')).toBe('Vorrat');
+    expect(aisleOf('Schnittlauch', 'Bund')).toBe('Obst und Gemüse');
+  });
+});
+
+describe('Einkaufsliste', () => {
+  const a = recipe('a', 4, ['1 Zwiebel', '1 kg Kürbis', '30 g Butter', 'Salz']);
+  const b = recipe('b', 2, ['2 Zwiebeln, in Ringen', '500 g Kürbis', '1 EL Butter', '100 ml Wasser']);
+  it('zählt gleiche Zutaten zusammen und rechnet Portionen um', () => {
+    const list = buildList([a, b], { recipes: { a: 4, b: 4 }, extra: ['Servietten'], done: {} });
+    const get = (n: string) => list.find((i) => i.name === n)?.amount;
+    expect(get('Zwiebeln')).toBe('5');
+    expect(get('Kürbis')).toBe('2 kg');
+    expect(get('Butter')).toBe('30 g + 2 EL');
+    expect(get('Salz')).toBe('');
+    expect(get('Wasser')).toBeUndefined();
+    expect(list.at(-1)?.name).toBe('Servietten');
+  });
+  it('öffnet Abgehaktes wieder, wenn mehr dazukommt', () => {
+    const done = { zwiebel: '1' };
+    expect(buildList([a, b], { recipes: { a: 4 }, extra: [], done }).find((i) => i.key === 'zwiebel')?.done).toBe(true);
+    expect(buildList([a, b], { recipes: { a: 4, b: 2 }, extra: [], done }).find((i) => i.key === 'zwiebel')?.done).toBe(false);
+  });
+  it('teilt nur Offenes als Text', () => {
+    const t = listAsText(buildList([a], { recipes: { a: 4 }, extra: [], done: { zwiebel: '1' } }));
+    expect(t).toContain('- 1 kg Kürbis');
+    expect(t).not.toContain('Zwiebel');
+  });
+});
+
+describe('Text einlesen', () => {
+  it('liest ein Rezept mit Überschriften', () => {
+    const d = parseRecipe('Kürbissuppe\n\nFür 2 Personen, 40 Minuten\n\nZutaten:\n- 1 kg Kürbis\n- Salz\n\nZubereitung:\n1. Kürbis schneiden und\nweich kochen.\n2. Pürieren.\n');
+    expect(d).toMatchObject({ name: 'Kürbissuppe', portions: 2, minutes: 40, steps: ['Kürbis schneiden und weich kochen.', 'Pürieren.'] });
+    expect(d.ingredients.map((i) => i.name)).toEqual(['Kürbis', 'Salz']);
+  });
+  it('kommt ohne Überschriften aus', () => {
+    const d = parseRecipe('Omas Apfelstrudel\n300 g Mehl\n1 Ei\n1 kg Äpfel\n1 TL Zimt\n\nTeig kneten, 30 Min. rasten.\nDünn ausziehen, füllen, rollen.\n40 Min. bei 190 °C backen.');
+    expect(d.name).toBe('Omas Apfelstrudel');
+    expect(d.ingredients).toHaveLength(4);
+    expect(d.steps).toEqual(['Teig kneten, 30 Min. rasten.', 'Dünn ausziehen, füllen, rollen.', '40 Min. bei 190 °C backen.']);
+  });
+  it('behebt typische Lesefehler der Texterkennung', () => expect(fixOcr('% TIL Zimt\n1 % EL Öl\nKakao 70 % stark')).toBe('½ TL Zimt\n1 ½ EL Öl\nKakao 70 % stark'));
+  it('löst Silbentrennung auf', () => {
+    expect(parseRecipe('X\nZutaten\n1 Ei\nZubereitung\nDas Ei vorsich-\ntig kochen.').steps).toEqual(['Das Ei vorsichtig kochen.']);
+  });
+  it('liest die eigene Textdatei unverändert zurück', () => {
+    const r = recipe('Curry', 3, ['Für die Paste:', '2-3 Zehen Knoblauch', '400 ml Kokosmilch', 'Salz'], { steps: ['Erst dies. Dann das.', '10 Minuten kochen.'] });
+    const d = parseRecipe(recipeToText(r));
+    expect(d).toEqual({ name: r.name, category: r.category, minutes: r.minutes, portions: r.portions, ingredients: r.ingredients, steps: r.steps });
+  });
+  it('verkraftet leeren Text', () => expect(parseRecipe('').ingredients).toEqual([]));
+});
+
+describe('Sicherung', () => {
+  const r = recipe('a', 4, ['1 Zwiebel', '2-3 EL Öl'], { photo: 'data:image/jpeg;base64,AAAA' });
+  it('liest die eigene Sicherung vollständig zurück', () => expect(readBackup(makeBackup([r]))).toEqual([r]));
+  it('lehnt fremde Dateien ab', () => {
+    expect(() => readBackup('kein json')).toThrow('keine lesbare');
+    expect(() => readBackup('{"recipes":[]}')).toThrow('keine Sicherung');
+  });
+  it('übernimmt keine fremden Bildadressen', () => {
+    const bad = JSON.stringify({ app: 'rezepte', recipes: [{ ...r, photo: 'https://example.com/x.jpg' }] });
+    expect(readBackup(bad)[0].photo).toBeUndefined();
+  });
+  it('löscht nichts und ersetzt nur Älteres', () => {
+    const m = mergeRecipes([r, recipe('b', 1, [])], [{ ...r, name: 'neu', updatedAt: 5 }, recipe('b', 1, []), recipe('c', 1, [])]);
+    expect(m).toMatchObject({ added: 1, updated: 1, same: 1 });
+    expect(m.changed.map((x) => x.id)).toEqual(['a', 'c']);
+  });
+});

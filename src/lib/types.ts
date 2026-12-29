@@ -18,6 +18,8 @@ export interface Recipe {
   portions: number;
   ingredients: Ingredient[];
   steps: string[];
+  /** Tipps, Warnungen und was sonst zum Rezept gehört */
+  notes?: string[];
   /** Foto des Gerichts als data-URL */
   photo?: string;
   createdAt: number;
@@ -25,7 +27,7 @@ export interface Recipe {
 }
 
 /** Ein Rezept, bevor es gespeichert ist */
-export type Draft = Pick<Recipe, 'name' | 'category' | 'minutes' | 'portions' | 'ingredients' | 'steps'>;
+export type Draft = Pick<Recipe, 'name' | 'category' | 'minutes' | 'portions' | 'ingredients' | 'steps' | 'notes'>;
 
 export interface Shopping {
   /** Rezept-ID → gewünschte Portionen */

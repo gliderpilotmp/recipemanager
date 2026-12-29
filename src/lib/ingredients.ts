@@ -47,6 +47,8 @@ export function parseIngredient(line: string): Ingredient {
     unit = UNITS[word[1].toLowerCase()];
     name = name.slice(word[0].length).trim();
   }
+  // „4 Knoblauchzehen“ und „4 Zehen Knoblauch“ sollen auf der Einkaufsliste zusammenfinden
+  if (!unit && /^knoblauchzehen?\b/i.test(name)) { unit = 'Zehe'; name = name.replace(/^knoblauchzehen?/i, 'Knoblauch'); }
   return { name, amount, unit, ...(max !== undefined && max > amount ? { max } : {}) };
 }
 
@@ -67,6 +69,33 @@ export function formatAmount(i: Pick<Ingredient, 'amount' | 'max' | 'unit'>, fac
   }
   if ((b ?? a) > 1 && PLURAL[unit]) unit = PLURAL[unit];
   return `${formatNumber(a)}${b === undefined ? '' : `–${formatNumber(b)}`} ${unit}`.trim();
+}
+
+const WEIGHED = new Set(['g', 'kg', 'dag', 'ml', 'l', 'dl', 'cl']);
+const QUANTITY = new RegExp(String.raw`^((?:ca\.?\s*|etwa\s*)?)(${NUM})(?:\s*(?:-|–|bis)\s*(${NUM}))?\s*([A-Za-zÄÖÜäöüß]+)`, 'i');
+/**
+ * Rechnet auch Mengen im Namen um: „frische Hefe (½ Würfel) oder 1 Packung Trockenhefe (7 g)“.
+ * Eine Klammer hinter einer Stückzahl wie „2 Dosen Tomaten (400 g)“ gilt pro Stück und bleibt.
+ */
+export function scaleName(i: Ingredient, factor: number): string {
+  if (factor === 1 || i.amount === null) return i.name;
+  let unit = i.unit;
+  const scale = (text: string) => text.replace(QUANTITY, (all, ca: string, a: string, b: string | undefined, word: string) => {
+    if (!(word.toLowerCase() in UNITS)) return all;
+    unit = UNITS[word.toLowerCase()];
+    return ca + (formatAmount({ amount: parseNumber(a), unit, ...(b ? { max: parseNumber(b) } : {}) }, factor) || all);
+  });
+  return i.name.split(/(\s+oder\s+)/).map((part, n) => {
+    if (n % 2) return part;
+    const text = n ? scale(part) : part;
+    return WEIGHED.has(unit) ? text.replace(/\(([^)]*)\)/, (_, inner: string) => { const keep = unit; const t = `(${scale(inner)})`; unit = keep; return t; }) : text;
+  }).join('');
+}
+
+/** Frittieröl hängt vom Topf ab und nicht von den Portionen: Mengen unter „Zum Frittieren“ bleiben gleich. */
+export function isFixed(list: Ingredient[], index: number): boolean {
+  for (let n = index - 1; n >= 0; n--) if (list[n].heading) return /\b(?:frittieren|(?:her)?ausbacken)\b/i.test(list[n].name);
+  return false;
 }
 
 /** Zeile, wie sie im Eingabefeld und in der Textdatei steht */
@@ -90,7 +119,7 @@ export const toBase = (amount: number, unit: string): [number, string] => {
 const ADJECTIVES = /^(?:(?:sehr|große[rsn]?|kleine[rsn]?|mittelgroße[rsn]?|mittlere[rsn]?|frische[rsn]?|frisch|reife[rsn]?)\s+)+/i;
 /** „große Zwiebeln, gehackt (rot)“ → „Zwiebeln“ */
 export function shoppingName(name: string): string {
-  const cleaned = name.replace(/\([^)]*\)/g, ' ').split(',')[0].replace(ADJECTIVES, '').replace(/\s+/g, ' ').trim();
+  const cleaned = name.replace(/\([^)]*\)/g, ' ').split(/,|\s+oder\s+(?=[\d½¼¾⅓⅔⅛])/)[0].replace(ADJECTIVES, '').replace(/\s+/g, ' ').trim();
   return cleaned || name.trim();
 }
 const IRREGULAR: Record<string, string> = { eier: 'ei', äpfel: 'apfel', öle: 'öl', nüsse: 'nuss', kürbisse: 'kürbis', knödel: 'knödel' };

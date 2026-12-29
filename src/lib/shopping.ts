@@ -1,4 +1,4 @@
-import { AISLES, aisleOf, formatAmount, mergeKey, shoppingName, toBase, type Aisle } from './ingredients';
+import { AISLES, aisleOf, formatAmount, isFixed, mergeKey, shoppingName, toBase, type Aisle } from './ingredients';
 import type { Recipe, Shopping } from './types';
 
 export interface ShoppingItem { key: string; name: string; amount: string; aisle: Aisle | 'Selbst ergänzt'; done: boolean; extra?: boolean }
@@ -9,7 +9,7 @@ export function buildList(recipes: Recipe[], shopping: Shopping): ShoppingItem[]
   for (const r of recipes) {
     const portions = shopping.recipes[r.id];
     if (!portions) continue;
-    for (const i of r.ingredients) {
+    for (const [n, i] of r.ingredients.entries()) {
       if (i.heading || /^(?:(?:warmes|kaltes|lauwarmes|heißes) )?wasser$/i.test(shoppingName(i.name))) continue;
       const key = mergeKey(i.name);
       const name = shoppingName(i.name);
@@ -17,7 +17,7 @@ export function buildList(recipes: Recipe[], shopping: Shopping): ShoppingItem[]
       if (!entry) sums.set(key, (entry = { name, aisle: aisleOf(i.name, i.unit), units: new Map() }));
       else if (name.length > entry.name.length) entry.name = name;
       if (i.amount === null) continue;
-      const [amount, unit] = toBase((i.max ?? i.amount) * (portions / (r.portions || 1)), i.unit);
+      const [amount, unit] = toBase((i.max ?? i.amount) * (isFixed(r.ingredients, n) ? 1 : portions / (r.portions || 1)), i.unit);
       entry.units.set(unit, (entry.units.get(unit) ?? 0) + amount);
     }
   }

@@ -31,11 +31,13 @@ function readRecipe(v: unknown): Recipe | null {
   });
   const now = Date.now();
   const photo = str(o.photo, 10_000_000);
+  const notes = (Array.isArray(o.notes) ? o.notes : []).map((s) => str(s)).filter(Boolean);
   return {
     id: str(o.id, 80) || newId(), name, ingredients,
     category: str(o.category, 60) || 'Sonstiges',
     minutes: num(o.minutes, 0, 0, 100000), portions: num(o.portions, 4, 1, 99),
     steps: (Array.isArray(o.steps) ? o.steps : []).map((s) => str(s)).filter(Boolean),
+    ...(notes.length ? { notes } : {}),
     ...(/^data:image\/(?:jpeg|png|webp);base64,/.test(photo) ? { photo } : {}),
     createdAt: num(o.createdAt, now, 0, now), updatedAt: num(o.updatedAt, now, 0, now),
   };

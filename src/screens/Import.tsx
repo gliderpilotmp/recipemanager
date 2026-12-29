@@ -23,6 +23,43 @@ async function decode(file: File): Promise<string> {
   catch { return new TextDecoder('windows-1252').decode(bytes); } // ältere Windows-Dateien
 }
 
+const isBackup = (text: string) => text.trimStart().startsWith('{') && text.includes(`"${BACKUP_APP}"`);
+
+/** Übernimmt eingefügten Text. false: darin war kein Rezept zu erkennen. */
+async function takeText(text: string, onResult: OnResult): Promise<boolean> {
+  if (isBackup(text)) { await importBackup(text); go('', true); return true; }
+  const draft = parseRecipe(text);
+  if (!draft.name || !draft.ingredients.length || !draft.steps.length) return false;
+  onResult({ draft, source: 'text' });
+  go('neu/pruefen', true);
+  return true;
+}
+
+export function PasteImport({ onResult }: { onResult: OnResult }) {
+  const [text, setText] = useState('');
+  // Direkt lesen darf der Browser nur über HTTPS und mit Erlaubnis, sonst fügt man von Hand ein.
+  const canRead = !!navigator.clipboard?.readText;
+  const take = async (t: string) => {
+    try { if (!await takeText(t, onResult)) toast(t.trim() ? 'Darin sind keine Zutaten und Schritte zu erkennen. Überschriften wie „Zutaten“ und „Zubereitung“ helfen.' : 'Die Zwischenablage enthält keinen Text.'); }
+    catch (e) { fail(e); }
+  };
+  const read = async () => {
+    let t: string;
+    try { t = await navigator.clipboard.readText(); } catch { toast('Der Browser gibt die Zwischenablage nicht frei. Füge den Text bitte im Feld ein.'); return; }
+    setText(t);
+    await take(t);
+  };
+  return (
+    <Page title="Rezept einfügen" action={<button className="pill" onClick={() => go('neu', true)}>Abbrechen</button>}>
+      <form className="edit" onSubmit={(e) => { e.preventDefault(); void take(text); }}>
+        {canRead && <button type="button" className="primary" onClick={read}>Aus der Zwischenablage holen</button>}
+        <label>{canRead ? 'Oder Text hier einfügen' : 'Text hier einfügen'}<textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Palatschinken (4 Personen)\n\nZutaten\n* 250 g Mehl\n* 3 Eier\n\nZubereitung\n1. Alles glatt rühren.'} /></label>
+        <button className={canRead ? 'secondary' : 'primary'} disabled={!text.trim()}>Rezept übernehmen</button>
+      </form>
+    </Page>
+  );
+}
+
 export function Add({ setPhotos, onResult }: { setPhotos: (f: File[]) => void; onResult: OnResult }) {
   const pickPhotos = (e: ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];
@@ -35,7 +72,7 @@ export function Add({ setPhotos, onResult }: { setPhotos: (f: File[]) => void; o
       const drafts: Draft[] = [];
       for (const f of files) {
         const text = await decode(f);
-        if (text.trimStart().startsWith('{') && text.includes(`"${BACKUP_APP}"`)) { await importBackup(text); continue; }
+        if (isBackup(text)) { await importBackup(text); continue; }
         const d = parseRecipe(text);
         if (d.name) drafts.push(d);
         else throw new Error(`In „${f.name}“ steht kein Text.`);
@@ -50,6 +87,7 @@ export function Add({ setPhotos, onResult }: { setPhotos: (f: File[]) => void; o
       <div className="ways">
         <label className="way photo"><input type="file" accept={PHOTO_TYPES} multiple onChange={pickPhotos} /><Icon name="camera" size={52} /><span><b>Vom Foto einlesen</b>Kochbuchseite, Zettel oder Screenshot</span></label>
         <label className="way file"><input type="file" accept=".txt,.md,.json,text/plain,text/markdown,application/json" multiple onChange={pickText} /><span><b>Textdatei importieren</b>Die App erkennt Zutaten und Schritte</span></label>
+        <a className="way paste" href="#/neu/einfuegen"><span><b>Text einfügen</b>Kopiertes Rezept aus der Zwischenablage</span></a>
         <a className="way type" href="#/neu/tippen"><span><b>Selbst eintippen</b>Eine Zutat pro Zeile, fertig</span></a>
       </div>
     </Page>

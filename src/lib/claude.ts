@@ -7,7 +7,7 @@ import { CATEGORIES, type Draft } from './types';
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['found', 'name', 'category', 'minutes', 'portions', 'ingredients', 'steps'],
+  required: ['found', 'name', 'category', 'minutes', 'portions', 'ingredients', 'steps', 'notes'],
   properties: {
     found: { type: 'boolean', description: 'false, wenn auf den Bildern kein Rezept zu sehen ist' },
     name: { type: 'string' },
@@ -19,6 +19,7 @@ const SCHEMA = {
       description: 'Eine Zutat pro Eintrag als „Menge Einheit Name“, z. B. „200 g Mehl“, „2-3 Zehen Knoblauch“ oder „Salz“. Zwischenüberschriften als eigener Eintrag mit Doppelpunkt, z. B. „Für den Teig:“.',
     },
     steps: { type: 'array', items: { type: 'string' }, description: 'Zubereitung in klaren, kurzen Schritten ohne Nummerierung' },
+    notes: { type: 'array', items: { type: 'string' }, description: 'Tipps und Hinweise, die beim Rezept stehen, sonst leer. Warnungen beginnen mit „Wichtig:“.' },
   },
 } as const;
 
@@ -61,5 +62,6 @@ export async function readRecipeWithClaude(photos: Blob[], apiKey: string): Prom
   return {
     name: r.name, category: r.category, minutes: Math.max(0, r.minutes), portions: Math.min(99, Math.max(1, r.portions)),
     ingredients: r.ingredients.filter((l) => l.trim()).map(parseIngredient), steps: r.steps.filter((s) => s.trim()),
+    ...(r.notes.some((s) => s.trim()) ? { notes: r.notes.filter((s) => s.trim()) } : {}),
   };
 }

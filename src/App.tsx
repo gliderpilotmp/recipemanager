@@ -7,11 +7,11 @@ import { Detail } from './screens/Detail';
 import { Edit } from './screens/Edit';
 import { Files } from './screens/Files';
 import { Home } from './screens/Home';
-import { Add, PhotoImport } from './screens/Import';
+import { Add, PasteImport, PhotoImport } from './screens/Import';
 import { Shop } from './screens/Shop';
 import { Icon, Page, ToastHost, go, useRoute } from './ui';
 
-export interface Incoming { draft: Draft; source: 'foto' | 'claude' | 'datei' }
+export interface Incoming { draft: Draft; source: 'foto' | 'claude' | 'datei' | 'text' }
 
 const NAV = [['', 'home', 'Rezepte'], ['einkauf', 'shop', 'Einkauf'], ['neu', 'add', 'Neu'], ['dateien', 'files', 'Dateien']] as const;
 
@@ -42,6 +42,7 @@ export function App() {
   else if (a === 'dateien') screen = <Files />;
   else if (a === 'neu' && b === 'foto') screen = <PhotoImport photos={photos} setPhotos={setPhotos} onResult={setIncoming} />;
   else if (a === 'neu' && b === 'pruefen' && incoming) screen = <Edit incoming={incoming} photos={photos} onResult={setIncoming} />;
+  else if (a === 'neu' && b === 'einfuegen') screen = <PasteImport onResult={(i) => { setPhotos([]); setIncoming(i); }} />;
   else if (a === 'neu' && b === 'tippen') screen = <Edit />;
   else if (a === 'neu') screen = <Add setPhotos={setPhotos} onResult={setIncoming} />;
   else screen = <Home selecting={a === 'auswahl'} />;

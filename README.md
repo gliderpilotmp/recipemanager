@@ -2,7 +2,7 @@
 
 Eine App für Handy und Browser (PWA): Rezepte sammeln, vom Foto einlesen, für mehrere Gerichte auf einmal einkaufen.
 
-- **Rezepte** eintippen, aus Textdateien importieren oder vom Foto einlesen
+- **Rezepte** eintippen, aus Textdateien oder der Zwischenablage übernehmen oder vom Foto einlesen
 - **Fotos** werden am Gerät gelesen (Tesseract, kostenlos, auch offline) oder auf Knopfdruck mit Claude, dann mit eigenem API-Schlüssel
 - **Einkaufsliste** für ein oder mehrere Rezepte: gleiche Zutaten werden zusammengezählt und nach Abteilung sortiert
 - **Portionen** umrechnen, **Kochmodus** mit großer Schrift und eingeschaltetem Bildschirm

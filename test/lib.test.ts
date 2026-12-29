@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeBackup, mergeRecipes, readBackup } from '../src/lib/backup';
-import { aisleOf, formatAmount, ingredientLine, mergeKey, parseIngredient } from '../src/lib/ingredients';
+import { aisleOf, formatAmount, ingredientLine, mergeKey, parseIngredient, scaleName } from '../src/lib/ingredients';
 import { acceptRemote, shoppingChanges, toShopping } from '../src/lib/entries';
 import { fixOcr } from '../src/lib/ocr';
 import { parseRecipe, recipeToText } from '../src/lib/recipeText';
@@ -36,6 +36,11 @@ describe('Zutaten', () => {
     expect(formatAmount({ amount: 400, unit: 'g' }, 3)).toBe('1,2 kg');
     expect(formatAmount({ amount: 1, unit: 'Dose' }, 2)).toBe('2 Dosen');
     expect(formatAmount({ amount: 1, unit: '' }, 0.5)).toBe('0,5');
+  });
+  it('rechnet Mengen im Namen mit um, Angaben pro Packung aber nicht', () => {
+    expect(scaleName(parseIngredient('20 g frische Hefe (½ Würfel) oder 1 Packung Trockenhefe (7 g)'), 2)).toBe('frische Hefe (1 Würfel) oder 2 Pkg. Trockenhefe (7 g)');
+    expect(scaleName(parseIngredient('1 Dose Tomaten (400 g)'), 2)).toBe('Tomaten (400 g)');
+    expect(scaleName(parseIngredient('500 g Mehl (glatt, Type 700)'), 2)).toBe('Mehl (glatt, Type 700)');
   });
   it('erkennt Einzahl und Mehrzahl', () => {
     expect(mergeKey('große Zwiebeln, gehackt')).toBe(mergeKey('Zwiebel'));
@@ -98,6 +103,52 @@ describe('Text einlesen', () => {
     const r = recipe('Curry', 3, ['Für die Paste:', '2-3 Zehen Knoblauch', '400 ml Kokosmilch', 'Salz'], { steps: ['Erst dies. Dann das.', '10 Minuten kochen.'] });
     const d = parseRecipe(recipeToText(r));
     expect(d).toEqual({ name: r.name, category: r.category, minutes: r.minutes, portions: r.portions, ingredients: r.ingredients, steps: r.steps });
+  });
+  it('liest Überschriften ohne Doppelpunkt, Untergruppen, Einleitung, Warnung und Tipps', () => {
+    const d = parseRecipe(`Testkrapfen (6 Personen, 12 Stück)
+Grundrezept für den Test. Dauer ca. 1 ½ Stunden, davon das meiste Gehzeit.
+Zutaten
+Teig
+
+* 400 g Mehl (glatt, Type 700)
+* 20 g frische Hefe (½ Würfel) oder 1 Packung Trockenhefe (7 g)
+* Salz
+
+Zum Frittieren
+
+* ca. 700 ml Rapsöl (2–3 cm hoch im Topf, gut 20 cm Durchmesser, damit die Krapfen genug Platz zum Schwimmen haben)
+
+Belag
+
+* Knoblauchwasser: 4 Knoblauchzehen, 80 ml Wasser, ½ TL Salz
+* 200 g Sauerrahm
+
+Zubereitung
+
+1. Teig kneten.
+2. Frittieren.
+
+Wichtig: Beim Öl bleiben.
+Tipps
+
+* Teig weich lassen: lieber Hände ölen.
+* Warm essen.`);
+    expect(d).toMatchObject({ name: 'Testkrapfen', portions: 6, minutes: 90, steps: ['Teig kneten.', 'Frittieren.'] });
+    expect(d.ingredients.filter((i) => i.heading).map((i) => i.name)).toEqual(['Teig', 'Zum Frittieren', 'Belag']);
+    expect(d.ingredients.filter((i) => i.name.includes('Knoblauchwasser')).map(ingredientLine)).toEqual(['4 Zehe Knoblauch (für Knoblauchwasser)', '80 ml Wasser (für Knoblauchwasser)', '0,5 TL Salz (für Knoblauchwasser)']);
+    expect(d.notes).toEqual(['Ergibt: 6 Personen, 12 Stück', 'Grundrezept für den Test. Dauer ca. 1 ½ Stunden, davon das meiste Gehzeit.', 'Wichtig: Beim Öl bleiben.', 'Teig weich lassen: lieber Hände ölen.', 'Warm essen.']);
+    const r: Recipe = { ...d, id: 'k', createdAt: 1, updatedAt: 1 };
+    expect(parseRecipe(recipeToText(r))).toEqual(d);
+    expect(readBackup(makeBackup([r]))).toEqual([r]);
+    const list = buildList([r], { recipes: { k: 12 }, extra: [], done: {} });
+    const get = (n: string) => list.find((i) => i.name === n)?.amount;
+    expect(get('Rapsöl')).toBe('700 ml');
+    expect(get('Hefe')).toBe('40 g');
+    expect(get('Knoblauch')).toBe('8 Zehen');
+  });
+  it('macht nach einem Hinweis zwischen den Schritten weiter', () => {
+    const d = parseRecipe('X\nZutaten\n1 Ei\nZubereitung\n1. Kochen.\nAchtung: heiß!\n2. Essen.');
+    expect(d).toMatchObject({ steps: ['Kochen.', 'Essen.'], notes: ['Achtung: heiß!'] });
   });
   it('verkraftet leeren Text', () => expect(parseRecipe('').ingredients).toEqual([]));
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { deliverFile, fileName } from '../lib/files';
-import { formatAmount } from '../lib/ingredients';
+import { formatAmount, isFixed, scaleName } from '../lib/ingredients';
 import { recipeToText } from '../lib/recipeText';
 import { removeRecipe, saveRecipes, setShopping, useStore } from '../lib/store';
 import type { Recipe } from '../lib/types';
@@ -43,7 +43,9 @@ export function Detail({ recipe }: { recipe: Recipe }) {
           <ul className="sheet amounts">
             {recipe.ingredients.map((i, n) => i.heading
               ? <li key={n} className="sub"><h3>{i.name}</h3></li>
-              : <li key={n}><b>{formatAmount(i, factor)}</b><span>{i.name}</span></li>)}
+              : isFixed(recipe.ingredients, n)
+                ? <li key={n}><b>{formatAmount(i)}</b><span>{i.name}{factor !== 1 && i.amount !== null && <small>Bleibt bei jeder Portionszahl gleich</small>}</span></li>
+                : <li key={n}><b>{formatAmount(i, factor)}</b><span>{scaleName(i, factor)}</span></li>)}
           </ul>
           <button className="primary no-print" onClick={addToList} disabled={listed === portions}>{listed === portions ? 'Auf der Einkaufsliste' : listed ? 'Menge auf der Liste ändern' : 'Auf die Einkaufsliste'}</button>
         </section>
@@ -51,6 +53,7 @@ export function Detail({ recipe }: { recipe: Recipe }) {
           <h2>So geht’s</h2>
           {recipe.steps.length ? <ol>{recipe.steps.map((s, n) => <li key={n}><span className="number" style={{ background: colorOf(recipe) }} aria-hidden="true">{n + 1}</span><p>{s}</p></li>)}</ol> : <p>Noch keine Schritte eingetragen.</p>}
           {recipe.steps.length > 0 && <button className="secondary no-print" onClick={() => go(`rezept/${recipe.id}/kochen`)}>Kochmodus starten</button>}
+          {!!recipe.notes?.length && <div className="notes"><h2>Tipps und Hinweise</h2><ul>{recipe.notes.map((t, n) => <li key={n} className={/^(?:wichtig|achtung|vorsicht)\b/i.test(t) ? 'warn' : undefined}>{t}</li>)}</ul></div>}
         </section>
         <div className="tools no-print">
           <button onClick={() => go(`rezept/${recipe.id}/bearbeiten`)}>Bearbeiten</button>

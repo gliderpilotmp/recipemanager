@@ -38,6 +38,7 @@ function readRecipe(v: unknown): Recipe | null {
     minutes: num(o.minutes, 0, 0, 100000), portions: num(o.portions, 4, 1, 99),
     steps: (Array.isArray(o.steps) ? o.steps : []).map((s) => str(s)).filter(Boolean),
     ...(notes.length ? { notes } : {}),
+    ...(typeof o.source === 'string' ? { source: str(o.source, 2000) } : {}),
     ...(/^data:image\/(?:jpeg|png|webp);base64,/.test(photo) ? { photo } : {}),
     createdAt: num(o.createdAt, now, 0, now), updatedAt: num(o.updatedAt, now, 0, now),
   };

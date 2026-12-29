@@ -5,6 +5,7 @@ import { acceptRemote, shoppingChanges, toShopping } from '../src/lib/entries';
 import { isEnglish, translateIngredient, translateLine, translateMeasures } from '../src/lib/english';
 import { fixOcr } from '../src/lib/ocr';
 import { parseRecipe, recipeToText } from '../src/lib/recipeText';
+import { cleanSource, splitLinks, withSource } from '../src/lib/source';
 import { buildList, listAsText } from '../src/lib/shopping';
 import type { Recipe } from '../src/lib/types';
 
@@ -201,6 +202,36 @@ Remarks
     });
   });
   it('rechnet Fahrenheit nicht um, wenn Celsius danebensteht', () => expect(translateMeasures('Bake at 350°F (180°C).')).toBe('Bake at 350°F (180°C).'));
+});
+
+describe('Quelle', () => {
+  const U = 'https://www.example.com/rezept/1-cup-brot?x=1';
+  const text = (extra: string) => `Brot\nZutaten\n500 g Mehl\nZubereitung\n1. Kneten.\n2. Backen.\n${extra}`;
+  it.each([
+    [`Quelle: ${U}`, U, undefined], [U, U, undefined], [`Quelle:\n${U}`, U, undefined], [`Tipps\n- Warm essen.\n- Link: ${U}`, U, ['Warm essen.']],
+    [`Anmerkungen\nMehr dazu auf ${U}.`, U, [`Mehr dazu auf ${U}.`]], ['Quelle: Omas Kochbuch, Seite 12', 'Omas Kochbuch, Seite 12', undefined],
+    [`Notes: ${U}`, U, undefined], [`[Original](${U})`, U, undefined], ['Tipps\nOhne Link.', undefined, ['Ohne Link.']],
+  ])('liest „%s“', (extra, source, notes) => {
+    const d = parseRecipe(text(extra));
+    expect(d.steps).toEqual(['Kneten.', 'Backen.']);
+    expect(d.source).toBe(source);
+    expect(d.notes).toEqual(notes);
+    const r: Recipe = { ...d, id: 'q', createdAt: 1, updatedAt: 1 };
+    expect(parseRecipe(recipeToText(r))).toEqual(d);
+    expect(readBackup(makeBackup([r]))).toEqual([JSON.parse(JSON.stringify(r))]);
+  });
+  it('findet den Link auch vor dem Namen', () => expect(parseRecipe(`${U}\n${text('')}`)).toMatchObject({ name: 'Brot', source: U }));
+  it('nimmt bei gespeicherten Rezepten den Link aus den Anmerkungen, außer die Quelle wurde geleert', () => {
+    expect(withSource({ notes: ['Gut.', `Quelle: ${U}`] })).toEqual({ notes: ['Gut.'], source: U });
+    expect(withSource({ notes: [`Siehe ${U}`], source: '' }).source).toBe('');
+    expect(withSource({ notes: [`Siehe ${U}`], source: 'Oma' }).source).toBe('Oma');
+  });
+  it('trennt Satzzeichen ab und macht nur Webadressen klickbar', () => {
+    expect(splitLinks('(siehe https://de.wikipedia.org/wiki/Brot_(Speise)).')[1]).toEqual({ text: 'https://de.wikipedia.org/wiki/Brot_(Speise)', href: 'https://de.wikipedia.org/wiki/Brot_(Speise)' });
+    expect(splitLinks('javascript:alert(1)')).toEqual([{ text: 'javascript:alert(1)' }]);
+    expect(cleanSource(' chefkoch.de/rezepte/1 ')).toBe('https://chefkoch.de/rezepte/1');
+    expect(cleanSource('Kochbuch, Seite 12')).toBe('Kochbuch, Seite 12');
+  });
 });
 
 describe('Sicherung', () => {

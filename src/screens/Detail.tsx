@@ -2,12 +2,24 @@ import { useState } from 'react';
 import { deliverFile, fileName } from '../lib/files';
 import { formatAmount, isFixed, scaleName } from '../lib/ingredients';
 import { recipeToText } from '../lib/recipeText';
+import { firstLink, splitLinks, withSource } from '../lib/source';
 import { removeRecipe, saveRecipes, setShopping, useStore } from '../lib/store';
 import type { Recipe } from '../lib/types';
 import { Dish, Icon, colorOf, fail, go, toast } from '../ui';
 import { Stepper } from './Shop';
 
+const Linked = ({ text }: { text: string }) => splitLinks(text).map((p, n) => (p.href ? <a key={n} href={p.href} target="_blank" rel="noreferrer">{p.text}</a> : p.text));
+
+function Source({ source }: { source: string }) {
+  const href = firstLink(source);
+  if (!href) return <p className="source"><b>Quelle:</b> {source}</p>;
+  // „Omas Blog: https://…“ zeigt den Namen, eine bloße Adresse nur die Website
+  const label = splitLinks(source).filter((p) => !p.href).map((p) => p.text).join('').replace(/^[\s:,–(-]+|[\s:,–()-]+$/g, '');
+  return <p className="source"><b>Quelle:</b> <a href={href} target="_blank" rel="noreferrer">{label || new URL(href).hostname.replace(/^www\./, '')}</a></p>;
+}
+
 export function Detail({ recipe }: { recipe: Recipe }) {
+  const { notes, source } = withSource(recipe);
   const { shopping } = useStore();
   const listed = shopping.recipes[recipe.id];
   const [portions, setPortions] = useState(listed ?? recipe.portions);
@@ -53,7 +65,8 @@ export function Detail({ recipe }: { recipe: Recipe }) {
           <h2>So geht’s</h2>
           {recipe.steps.length ? <ol>{recipe.steps.map((s, n) => <li key={n}><span className="number" style={{ background: colorOf(recipe) }} aria-hidden="true">{n + 1}</span><p>{s}</p></li>)}</ol> : <p>Noch keine Schritte eingetragen.</p>}
           {recipe.steps.length > 0 && <button className="secondary no-print" onClick={() => go(`rezept/${recipe.id}/kochen`)}>Kochmodus starten</button>}
-          {!!recipe.notes?.length && <div className="notes"><h2>Tipps und Anmerkungen</h2><ul>{recipe.notes.map((t, n) => <li key={n} className={/^(?:wichtig|achtung|vorsicht)\b/i.test(t) ? 'warn' : undefined}>{t}</li>)}</ul></div>}
+          {!!notes?.length && <div className="notes"><h2>Tipps und Anmerkungen</h2><ul>{notes.map((t, n) => <li key={n} className={/^(?:wichtig|achtung|vorsicht)\b/i.test(t) ? 'warn' : undefined}><Linked text={t} /></li>)}</ul></div>}
+          {source && <Source source={source} />}
         </section>
         <div className="tools no-print">
           <button onClick={() => go(`rezept/${recipe.id}/bearbeiten`)}>Bearbeiten</button>

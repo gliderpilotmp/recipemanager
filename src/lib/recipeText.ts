@@ -1,5 +1,6 @@
 import { isEnglish, translateIngredient, translateLine, translateMeasures } from './english';
 import { ingredientLine, parseIngredient } from './ingredients';
+import { isSourceHeading, outsideLinks, sourceLine, withSource } from './source';
 import { CATEGORIES, emptyDraft, type Draft, type Recipe } from './types';
 
 const H_ING = /^(?:die\s+)?(?:zutaten|einkaufsliste)\b(.*)$/i;
@@ -88,7 +89,8 @@ export function joinSteps(lines: string[]): string[] {
 /** Liest ein Rezept aus freiem Text: aus einer Textdatei oder aus der Texterkennung. */
 export function parseRecipe(source: string): Draft {
   const draft = emptyDraft();
-  const lines = source.replace(/^\uFEFF/, '').trim().replace(/^["„“]([\s\S]*)["“”]$/, '$1').replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/^#+\s*/, '').replace(/\*\*/g, '').trim()).map(translateLine);
+  const lines = source.replace(/^\uFEFF/, '').trim().replace(/^["„“]([\s\S]*)["“”]$/, '$1').replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/^#+\s*/, '').replace(/\*\*/g, '').trim())
+    .map((l) => l.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, (_, t: string, u: string) => (t === u ? u : `${t}: ${u}`))).map((l) => outsideLinks(l, translateLine));
   const english = isEnglish(source);
   const hasIngHeading = lines.some((l) => H_ING.test(l) && l.length < 60);
   const hasStepsHeading = lines.some((l) => { const m = l.match(H_STEPS); return m && !m[1]; });
@@ -100,6 +102,9 @@ export function parseRecipe(source: string): Draft {
   for (const line of lines) {
     if (!line) { if (part === 'steps') steps.push(''); if (part === 'ing') ing.push(''); if (part === 'notes') notes.push(''); continue; }
     const short = line.length < 60;
+    const found = sourceLine(line);
+    if (found && !draft.source) { draft.source = found; continue; }
+    if (isSourceHeading(line)) { if (draft.name) part = 'notes'; continue; }
     if (short && part !== 'steps' && !(part === 'notes' && ing.length) && H_ING.test(line)) {
       part = 'ing';
       const p = portionsIn(line) ?? line.match(/für\s+(\d+)/i);
@@ -162,15 +167,18 @@ export function parseRecipe(source: string): Draft {
     if (part === 'steps') steps.push(line);
   }
   draft.ingredients = ingredientLines(ing.map((l) => translateIngredient(l, english))).map(parseIngredient);
-  const tips = joinNotes(notes).map(translateMeasures);
+  const tips = joinNotes(notes).map((n) => outsideLinks(n, translateMeasures));
   if (tips.length) draft.notes = tips;
-  draft.steps = joinSteps(steps).map(translateMeasures);
+  draft.steps = joinSteps(steps).map((s) => outsideLinks(s, translateMeasures));
   draft.portions = Math.min(99, Math.max(1, draft.portions));
-  return draft;
+  const done = withSource(draft);
+  if (!done.notes?.length) delete done.notes;
+  return done;
 }
 
-export function recipeToText(r: Recipe): string {
-  const head = [r.name, '', `Kategorie: ${r.category}`, ...(r.minutes ? [`Dauer: ${r.minutes} Minuten`] : [])];
+export function recipeToText(recipe: Recipe): string {
+  const r = withSource(recipe);
+  const head = [r.name, '', `Kategorie: ${r.category}`, ...(r.minutes ? [`Dauer: ${r.minutes} Minuten`] : []), ...(r.source ? [`Quelle: ${r.source}`] : [])];
   return [
     ...head, '', `Zutaten für ${r.portions} ${r.portions === 1 ? 'Portion' : 'Portionen'}`, ...r.ingredients.map(ingredientLine),
     '', 'Zubereitung', ...r.steps.map((s, i) => `${i + 1}. ${s}`), '',

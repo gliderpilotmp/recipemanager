@@ -7,7 +7,7 @@ import { CATEGORIES, type Draft } from './types';
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['found', 'name', 'category', 'minutes', 'portions', 'ingredients', 'steps', 'notes'],
+  required: ['found', 'name', 'category', 'minutes', 'portions', 'ingredients', 'steps', 'notes', 'source'],
   properties: {
     found: { type: 'boolean', description: 'false, wenn kein Rezept enthalten ist' },
     name: { type: 'string' },
@@ -20,6 +20,7 @@ const SCHEMA = {
     },
     steps: { type: 'array', items: { type: 'string' }, description: 'Zubereitung in klaren, kurzen Schritten ohne Nummerierung' },
     notes: { type: 'array', items: { type: 'string' }, description: 'Tipps und Hinweise, die beim Rezept stehen, sonst leer. Warnungen beginnen mit „Wichtig:“.' },
+    source: { type: 'string', description: 'Link oder andere Quellenangabe des Rezepts, unverändert, sonst leer' },
   },
 } as const;
 
@@ -76,5 +77,6 @@ async function ask(content: Anthropic.Beta.BetaContentBlockParam[], apiKey: stri
     name: r.name, category: r.category, minutes: Math.max(0, r.minutes), portions: Math.min(99, Math.max(1, r.portions)),
     ingredients: r.ingredients.filter((l) => l.trim()).map(parseIngredient), steps: r.steps.filter((s) => s.trim()),
     ...(r.notes.some((s) => s.trim()) ? { notes: r.notes.filter((s) => s.trim()) } : {}),
+    ...(r.source.trim() ? { source: r.source.trim() } : {}),
   };
 }

@@ -122,6 +122,8 @@ export function useReader(photos: File[], onResult: OnResult) {
       if (how === 'uebersetzt') {
         const { translateWithClaude } = await import('../lib/claude');
         draft = await translateWithClaude(source, getState().apiKey);
+        // Den Link nimmt die App lieber selbst aus dem Text, damit er sicher unverändert bleibt.
+        draft.source = parseRecipe(source).source ?? draft.source;
       } else if (how === 'claude') {
         const { readRecipeWithClaude } = await import('../lib/claude');
         draft = await readRecipeWithClaude(photos, getState().apiKey);

@@ -7,6 +7,7 @@ Eine App für Handy und Browser (PWA): Rezepte sammeln, vom Foto einlesen, für 
 - **Englische Rezepte**: Überschriften, Einheiten und gängige Zutaten werden am Gerät übersetzt, das ganze Rezept auf Knopfdruck mit Claude
 - **Einkaufsliste** für ein oder mehrere Rezepte: gleiche Zutaten werden zusammengezählt und nach Abteilung sortiert
 - **Portionen** umrechnen, **Kochmodus** mit großer Schrift und eingeschaltetem Bildschirm
+- **Quelle** zu jedem Rezept als Link oder Text, Links aus importierten Anmerkungen werden übernommen
 - **Export** als Sicherung (alles, mit Fotos), Textdatei oder PDF
 
 ## Wo liegen die Daten?
